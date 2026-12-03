@@ -3,7 +3,6 @@
   "title": "받을 수 있는 버전이 없으면 PRODUCT_SUSPENDED를 그대로 돌려준다 — 스스로 다시 하지 않는다",
   "specSections": ["3.4", "7"],
   "storage": {
-    "version": 1,
     "refreshToken": "rt_conf_stored_000000001",
     "scope": "entitlement.read session.write device.manage version.read profile.read",
     "savedAt": "2026-10-06T13:00:00Z"
@@ -43,7 +42,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
-          "version": 1,
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_rotated_00000001",
           "scope": "entitlement.read session.write device.manage version.read profile.read"
         }

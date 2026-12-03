@@ -106,6 +106,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_login_0000000002"
         }
       }

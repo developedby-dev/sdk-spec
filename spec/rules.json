@@ -1,5 +1,5 @@
 {
-  "specVersion": "1.2.0",
+  "specVersion": "1.2.2",
   "api": "v1",
   "userAgent": {
     "languages": ["typescript", "dotnet", "swift", "kotlin", "python", "go", "rust", "c"],

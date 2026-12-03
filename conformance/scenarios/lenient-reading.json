@@ -3,7 +3,6 @@
   "title": "모르는 필드는 버리고 모르는 열거 값은 문자열 그대로 — 깨지지 않는다",
   "specSections": ["0", "3.2"],
   "storage": {
-    "version": 1,
     "refreshToken": "rt_conf_stored_000000001",
     "scope": "entitlement.read session.write device.manage version.read profile.read",
     "savedAt": "2026-10-06T13:00:00Z"
@@ -39,7 +38,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
-          "version": 1,
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_rotated_00000001",
           "scope": "entitlement.read session.write device.manage version.read profile.read"
         }

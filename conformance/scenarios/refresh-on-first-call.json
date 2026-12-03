@@ -3,7 +3,6 @@
   "title": "저장된 로그인으로 첫 인증 요청 — 갱신 → 저장 → 새 토큰으로 요청",
   "specSections": ["3.5", "6"],
   "storage": {
-    "version": 1,
     "refreshToken": "rt_conf_stored_000000001",
     "scope": "entitlement.read session.write device.manage version.read profile.read",
     "savedAt": "2026-10-06T13:00:00Z"
@@ -40,7 +39,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
-          "version": 1,
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_rotated_00000001",
           "scope": "entitlement.read session.write device.manage version.read profile.read"
         }

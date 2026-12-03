@@ -3,7 +3,6 @@
   "title": "갱신 응답을 잃으면 같은 refresh_token으로 곧 다시(1초 · 3초 · 7초)",
   "specSections": ["6"],
   "storage": {
-    "version": 1,
     "refreshToken": "rt_conf_stored_000000001",
     "scope": "entitlement.read session.write device.manage version.read profile.read",
     "savedAt": "2026-10-06T13:00:00Z"
@@ -75,7 +74,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
-          "version": 1,
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_rotated_00000001",
           "scope": "entitlement.read session.write device.manage version.read profile.read"
         }

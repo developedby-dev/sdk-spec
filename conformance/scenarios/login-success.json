@@ -56,7 +56,9 @@
         "kind": "storage",
         "op": "save",
         "record": {
-          "version": 1,
+          "version": {
+            "$recordVersion": true
+          },
           "refreshToken": "rt_conf_login_0000000001",
           "scope": "entitlement.read session.write device.manage version.read profile.read"
         }

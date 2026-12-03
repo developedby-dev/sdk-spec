@@ -42,7 +42,7 @@
 | `productId` | 예 | 그 제품의 ID(`prod_…`). 업데이트 확인에 씁니다. |
 | `scopes` | 예 | 요청할 스코프 목록. 앱이 실제로 쓰는 것만: 세션을 쓰면 `session.write`, 업데이트를 쓰면 `version.read` |
 | `device` | 세션을 쓰면 | `{ name, platform }`. 기본 구현은 운영체제에서 읽습니다(호스트 이름 · `WINDOWS` 등) |
-| `app` | 아니요(세션을 쓰면 넣어 주세요) | `{ target, version }`. 실행 중인 앱의 배포 대상(업데이트 확인의 `target`과 같은 값)과 콘솔에 업로드한 버전 문자열. 세션 획득에 싣습니다(8.2). 업데이트 제공 기한이 있는 영구 이용권은 이 값이 없으면 획득이 `ENTITLEMENT_VERSION_NOT_COVERED`로 거절됩니다(ADR-0049). |
+| `app` | 아니요(세션을 쓰면 넣어 주세요) | `{ target, version }`. 실행 중인 앱의 배포 대상(업데이트 확인의 `target`과 같은 값)과 콘솔에 업로드한 버전 문자열. 세션 획득에 싣습니다(8.2). 업데이트 제공 기한이 있는 1회 구매 이용권은 이 값이 없으면 획득이 `ENTITLEMENT_VERSION_NOT_COVERED`로 거절됩니다(ADR-0049). |
 | 포트들 | 아니요 | 2절. 주지 않으면 그 런타임의 기본 구현 |
 
 ## 2. 포트
@@ -62,6 +62,9 @@
 Go처럼 스레드나 고루틴에서 대기하는 블로킹 언어의 스케줄러는 `sleep(지연)`과 `wait(다른 작업의 끝)`도 제공합니다. SDK의 시간 대기와 single-flight 작업 대기는 이 두 함수를 거쳐야 하네스가 대기 횟수를 측정할 수 있습니다.
 
 공유 상태의 잠금은 짧게 유지하고, 잠금을 보유한 채 포트를 호출하지 않습니다.
+
+로거와 난수도 포트입니다(1.2.2). 로거가 세션 상태(`state()`)를 읽으면 잠금을 보유한 채 부른 `warn`은 멈춥니다. 난수 같은 값은 잠금 밖에서 구하고
+잠금 안에서는 채택만 하며, 로그는 잠금을 놓은 뒤 남깁니다. 동시에 물러난 호출이 각자 값을 구해도 먼저 채택한 값 하나만 씁니다(10절).
 
 | 포트 | Windows | macOS | Linux | 브라우저 확장(MV3) |
 |---|---|---|---|---|
@@ -150,6 +153,9 @@ Windows에서 운영체제 명령(DPAPI의 `powershell`, 레지스트리 API가 
 
 access_token은 저장하지 않습니다(메모리에만). 앱을 다시 켜면 첫 인증 요청에서 갱신합니다. 읽은 기록의 `version`이 모르는 값이면 없는 것으로 봅니다.
 
+쓰는 기록의 `version`은 `rules.storage.recordVersion`이며, 숫자를 직접 쓰지 않고 생성 상수를 씁니다(1.2.2). 읽기는 상수를 따르는데 쓰기가 다른 값을 쓰면,
+그 값을 올리는 판부터 저장한 기록을 다시 읽지 못해 로그인과 로그아웃이 되풀이됩니다.
+
 ## 4. 발견 문서
 
 - 첫 요청 전에 `GET /.well-known/openid-configuration`을 한 번 받아 클라이언트 수명 동안 메모리에 둡니다. 실패하면 두지 않고 다음 요청 때 다시 받습니다.
@@ -212,6 +218,9 @@ wait() ── interval × U(1.00, 1.15) 뒤 POST token ──┬─ AUTHORIZATIO
 
   서버 폐기에 성공했는지를
   `serverRevoked`로 알립니다: 실패해도 이 기기에는 로그인이 남지 않습니다. 기록 삭제에 실패하면 `STORAGE_FAILED`.
+
+  저장소에서 기록을 읽지 못해도 로그아웃은 멈추지 않습니다(1.2.2). 폐기할 refresh_token을 알 수 없으므로 폐기 요청은 보내지 않고(`serverRevoked: false`,
+  `warn` 로그) 기록 삭제로 넘어갑니다. 읽기 실패를 그대로 반환하면 `clear()`가 실행되지 않아 이 기기에 로그인이 남습니다.
 - **업데이트**: `entitled`가 있으면 앱은 `latest` · `update` · `install` 대신 `entitled.release`를 따라야 한다고 문서에 기록합니다(범위 밖 버전을 설치하면 세션 획득이 거절된다). `update.status`가 `REQUIRED`면 앱이 실행을 막아야 한다고 문서에 기록합니다. 다운로드한 파일은 설치 전에 `verifyDownload`. `downloadUrl`은 만료되니
   저장하지 않습니다.
 
@@ -251,7 +260,7 @@ wait() ── interval × U(1.00, 1.15) 뒤 POST token ──┬─ AUTHORIZATIO
 | `DEVICE_IN_USE` · `INSTANCE_ALREADY_RUNNING` · `DEVICE_LIMIT_EXCEEDED` | `NeedsDecision` |
 | 일시적 실패 | `Starting`(`attempt + 1`, `lastError`) → 재시도 예약 |
 | `INVALID_GRANT`(갱신에서) | `Locked`: 기록은 6절에 따라 삭제되어 있습니다. |
-| 그 밖 끝난 실패(`ENTITLEMENT_*`(`ENTITLEMENT_VERSION_NOT_COVERED` 포함) · `TAKEOVER_LIMIT_EXCEEDED` · `PRODUCT_*` · 설정 오류 등) | `Locked`(`details` 그대로) |
+| 그 밖 끝난 실패(`ENTITLEMENT_*`(`ENTITLEMENT_VERSION_NOT_COVERED` 포함) · `APP_VERSION_BLOCKED` · `TAKEOVER_LIMIT_EXCEEDED` · `PRODUCT_*` · 설정 오류 등) | `Locked`(`details` 그대로) |
 
 - `takeOver()`: `NeedsDecision`(`DEVICE_IN_USE` · `INSTANCE_ALREADY_RUNNING`) 또는 `Locked`(`SESSION_SUPERSEDED`)에서 같은 `instanceId`로 `force: true` 획득을
   **새 `Idempotency-Key`**로 보냅니다(본문이 달라서: 같은 키면 `IDEMPOTENCY_KEY_CONFLICT`). 상태는 `Starting`부터 같은 표를 따릅니다.
@@ -270,7 +279,7 @@ wait() ── interval × U(1.00, 1.15) 뒤 POST token ──┬─ AUTHORIZATIO
 | 일시적 실패 | `Degraded`(`consecutiveFailures + 1`, `offlineUntil` = 지금 토큰의 `expiresAt`) → 재시도 예약 |
 | `SESSION_SUPERSEDED` | `Locked`(`SESSION_SUPERSEDED`): **즉시 사용 중단**. 스스로 다시 얻지 않습니다(두 기기가 서로 뺏지 않게) |
 | `SESSION_REVOKED` | **한 번** 다시 획득합니다(8.2, `force: false`, 같은 `instanceId`, 새 키). 리스가 만료되었을 때도 이 코드를 사용합니다(ADR-0008 3절). |
-| `ENTITLEMENT_*` 등 끝난 실패(범위가 줄어 받는 `ENTITLEMENT_VERSION_NOT_COVERED` 포함) | `Locked` |
+| `ENTITLEMENT_*` 등 끝난 실패(범위가 줄어 받는 `ENTITLEMENT_VERSION_NOT_COVERED` · 보안 조치로 사용 중지된 버전의 `APP_VERSION_BLOCKED` 포함) | `Locked` |
 
 ### 8.4 오프라인 유예
 
@@ -298,6 +307,11 @@ wait() ── interval × U(1.00, 1.15) 뒤 POST token ──┬─ AUTHORIZATIO
 ### 8.8 알림
 
 상태가 바뀔 때마다(같은 이름의 상태라도 필드가 바뀌면) 구독자에게 새 상태 하나를 알립니다. 알림은 상태를 바꾼 작업 안에서 순서대로 합니다.
+
+구독자가 던지거나 패닉해도 상태 기계에는 영향이 없습니다(1.2.1). 그 구독자의 알림만 실패로 보고 `warn` 로그를 남긴 뒤 다음 구독자에게 알리고, 상태를 바꾼
+작업(응답 처리 · 다음 하트비트 · 오프라인 유예 만료 예약)은 그대로 이어 갑니다. 구독자의 실패를 요청 실패로 바꾸지 않습니다. 정상 세션을 `Locked`로 잠그거나
+유예 만료 예약을 건너뛰어 잠금이 오지 않게 해서는 안 됩니다. 던질 수 없는 콜백(C 함수 · Swift의 던지지 않는 클로저)은 해당이 없고, C++ 감싸개는 구독자의 예외를 C
+경계 안에서 막습니다.
 
 ## 9. 토큰 검증 (안내서 09 · 12장 1절)
 

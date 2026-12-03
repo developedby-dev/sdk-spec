@@ -27,6 +27,7 @@ pnpm --filter @bydev/sdk-conformance run conformance -- --harness "<하네스 �
 | `Random.uuid` | `00000000-0000-4000-8000-000000000001`부터 마지막 자리를 하나씩 올린 값(16진 12자리) |
 | `CredentialStore` | 메모리. 시작값은 `init.storage`. `save` · `clear`마다 `storage` 사건을 쓴다. `set storage.fail*`로 실패를 낸다 |
 | `FingerprintSource` | `init.config.device.fingerprintSource`(null이면 읽지 못함). `set fingerprint.fail`이 참인 동안은 읽지 못한다(1.2.0) |
+| 세션 구독자 | `init`에서 둘을 단다 — 먼저 단 것은 `set listener.fail`이 참인 동안 알림마다 던진다(패닉 또는 예외. 던질 수 없는 언어는 아무것도 하지 않는다), 뒤의 것은 `session.state` 사건을 쓴다(1.2.1) |
 
 시간은 정수 밀리초다. 지연을 만드는 곱셈(지터)은 명세대로 `round`한다.
 
@@ -36,10 +37,10 @@ pnpm --filter @bydev/sdk-conformance run conformance -- --harness "<하네스 �
 
 | type | 필드 | 하네스가 할 일 |
 |---|---|---|
-| `init` | `config`(`baseUrl` · `clientId` · `productId` · `scopes` · `device` { `name` · `platform` · `fingerprintSource` } · `app` { `target` · `version` }(없을 수 있다)), `now`(ISO), `random`(수 배열), `storage`(기록 또는 null) | 포트와 SDK 클라이언트를 만든다. 아직 요청을 보내지 않는다 |
+| `init` | `config`(`baseUrl` · `clientId` · `productId` · `scopes` · `device` { `name` · `platform` · `fingerprintSource` } · `app` { `target` · `version` }(없을 수 있다)), `now`(ISO), `random`(수 배열), `storage`(기록 또는 null. `version`은 `rules.storage.recordVersion`) | 포트와 SDK 클라이언트를 만든다. 아직 요청을 보내지 않는다 |
 | `call` | `calls`: [{ `id`, `method`, `args` }] | 나열한 호출을 **같은 순간에** 시작한다(앞 호출을 기다리지 않는다). 결과는 끝나는 대로 `result` |
 | `advance` | `ms` | 가상 시각을 `ms`만큼 옮기며 그 사이에 온 예약 작업을 돌린다 |
-| `set` | `key`, `value` | `storage.failLoad` · `storage.failSave` · `storage.failClear` · `fingerprint.fail`(참/거짓) |
+| `set` | `key`, `value` | `storage.failLoad` · `storage.failSave` · `storage.failClear` · `fingerprint.fail` · `listener.fail`(참/거짓) |
 | `http.response` | `id`, `response`({ `status`, `headers`, `body`(문자열) }) 또는 `error`(`"NETWORK"`) | 그 요청을 기다리던 전송에 돌려준다 |
 | `end` | — | 열린 작업을 버리고 끝난다(종료 코드 0) |
 
@@ -106,4 +107,7 @@ details }`(없는 필드는 null).
   버린다) · `{"$unixAt": "+600s"}`(초). `{"error": "CODE"}` 응답은 상태 · 메시지를 contracts에서 채우고, 429면 `Retry-After`를 단다.
 - 기대의 `atSec`은 그 메시지의 가상 시각이다(시나리오 시작 기준 초).
 - 기대 값의 맞추기 연산자: `$any` · `$absent` · `$capture`(이름에 묶기) · `$same`(묶은 값과 같음) · `$differs` · `$token`(서명한 토큰 이름) ·
-  `$bearer` · `$fingerprint` · `$at`(시각 — 순간으로 비교) · `$regex` · `$between`. 객체는 부분 일치(적힌 키만 본다), 배열은 길이까지 같아야 한다.
+  `$bearer` · `$fingerprint` · `$at`(시각 — 순간으로 비교) · `$regex` · `$between` · `$recordVersion`(`rules.storage.recordVersion`과 같음, 1.2.2).
+  객체는 부분 일치(적힌 키만 본다), 배열은 길이까지 같아야 한다.
+- 저장 기록의 `version`은 숫자로 적지 않는다(1.2.2). 시작 기록(`storage`)에서 빼면 실행기가 `rules.storage.recordVersion`을 채워 보내고, 저장 사건은
+  `{"$recordVersion": true}`로 맞춘다. 그 값을 올리면 모든 시나리오가 새 값으로 돌아, 쓰기에 숫자를 직접 쓴 SDK가 실패한다.

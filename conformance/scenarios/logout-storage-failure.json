@@ -1,0 +1,73 @@
+{
+  "name": "logout-storage-failure",
+  "title": "기록을 읽지 못해도 로그아웃은 기록을 지운다 — 폐기 요청 없이 serverRevoked: false, 지우지 못하면 STORAGE_FAILED (1.2.2)",
+  "specSections": ["7", "3.6"],
+  "storage": {
+    "refreshToken": "rt_conf_stored_000000001",
+    "scope": "entitlement.read session.write device.manage version.read profile.read",
+    "savedAt": "2026-10-06T13:00:00Z"
+  },
+  "steps": [
+    {
+      "set": "storage.failLoad",
+      "value": true
+    },
+    {
+      "set": "storage.failClear",
+      "value": true
+    },
+    {
+      "call": "logout",
+      "id": "blocked",
+      "note": "읽기도 지우기도 실패 — 폐기 요청은 보내지 않고, 지우지 못했으니 STORAGE_FAILED"
+    },
+    {
+      "result": {
+        "id": "blocked",
+        "ok": false,
+        "error": {
+          "code": "STORAGE_FAILED"
+        }
+      }
+    },
+    {
+      "set": "storage.failClear",
+      "value": false
+    },
+    {
+      "call": "logout",
+      "id": "out",
+      "note": "읽기만 실패 — 폐기할 토큰을 모르니 요청 없이 지운다"
+    },
+    {
+      "event": {
+        "kind": "storage",
+        "op": "clear"
+      }
+    },
+    {
+      "result": {
+        "id": "out",
+        "ok": true,
+        "value": {
+          "serverRevoked": false
+        }
+      }
+    },
+    {
+      "set": "storage.failLoad",
+      "value": false
+    },
+    {
+      "call": "hasCredentials",
+      "id": "has"
+    },
+    {
+      "result": {
+        "id": "has",
+        "ok": true,
+        "value": false
+      }
+    }
+  ]
+}
